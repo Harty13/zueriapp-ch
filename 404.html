@@ -2,11 +2,23 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>züri.app</title>
 <meta name="robots" content="noindex">
-<link rel="canonical" href="https://xn--zri-hoa.app/">
-<meta http-equiv="refresh" content="0; url=https://xn--zri-hoa.app/">
-<script>location.replace("https://xn--zri-hoa.app" + location.pathname + location.search + location.hash)</script>
+<script>
+// A short shared link, /e/3f2504e0 or /p/3f2504e0: GitHub Pages has no file there, so this page
+// loads the share page of its kind in place (the link stays as it was sent). Everything else goes
+// on to züri.app.
+(function () {
+  var short = location.pathname.match(/^\/(e|p)\/[0-9a-f]{8}\/?$/i);
+  var home = function () { location.replace("https://xn--zri-hoa.app" + location.pathname + location.search + location.hash); };
+  if (!short) { home(); return; }
+  fetch("/" + short[1].toLowerCase() + "/index.html")
+    .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+    .then(function (html) { document.open(); document.write(html); document.close(); })
+    .catch(home);
+})();
+</script>
 </head>
-<body><a href="https://xn--zri-hoa.app/">züri.app</a></body>
+<body></body>
 </html>

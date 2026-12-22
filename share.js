@@ -1,15 +1,17 @@
-// Landing page for a link shared from the app (/e/?id=… for an event, /p/?id=… for a place).
+// Landing page for a link shared from the app: /e/3f2504e0 for an event, /p/3f2504e0 for a place (the
+// first 8 hex digits of its UUID; 404.html serves the page there). The page asks the Edge Function
+// `share` on zueri-dev for the card. Older links (/e/?id=…&t=…) carry the card in their query.
 // With the app installed, iOS opens the link in züri.app before this page loads (universal link).
 // Without it, this page looks like the thing's page in the app and says how to get the app.
-// Everything comes from the link itself: nothing is looked up, nothing is stored, no trackers.
+// Nothing is stored, no trackers.
 //   id  the thing's UUID                 t  title        o  address or venue
 //   w   when (events)                    s  source page  ll latitude,longitude
 //   k   look: a place's category (cafe_resto) or an event's scene look (techno, samt)
 //   g   sticker: a file of /stickers/ (kafitasse)       c  what it is: an event's category (partys)
 // k, g and c are read against the lists below, never printed. Links without them get a guess from the name.
-(function () {
+function show(q) {
   var isEvent = document.body.getAttribute("data-kind") === "event";
-  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var $ = function (id) { return document.getElementById(id); };
   var uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   function clip(s, n) { s = (s || "").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
   function set(id, text) { $(id).textContent = text; $(id).hidden = !text; }
@@ -42,6 +44,12 @@
     pink: [null, "#FFA3D1", T, T, T, T, "sterne"],
     gelb: [null, YELLOW, T, T, T, T, "sterne"]
   };
+  // The category's sticker on the base looks (velvet, pink, yellow).
+  var STICKERS = {
+    partys: "discochugle", konzert: "mikrofon", kultur: "billet", kino: "filmrolle", theater: "vorhang",
+    flohmi: "priisschild", maert: "marktstand", sport: "fuessball", faescht: "ballon", usstellig: "bilderrahme",
+    spieltag: "jasscharte"
+  };
   var EVENTS = {
     partys: "Party", konzert: "Konzert", kultur: "Kultur", kino: "Kino", theater: "Theater", flohmi: "Flohmi",
     maert: "Märt", sport: "Sport", faescht: "Fäscht", usstellig: "Usstellig", spieltag: "Spieltag"
@@ -67,7 +75,7 @@
   var look = document.documentElement.style, fill, ink, sticker, draw = null;
   if (isEvent) {
     var s = SKINS[k] || SKINS.pink;
-    fill = s[1]; ink = s[2]; sticker = k ? s[6] : "billet";
+    fill = s[1]; ink = s[2]; sticker = s[0] ? s[6] : own(STICKERS, c) || (k ? s[6] : "billet");
     look.setProperty("--title", s[3]); look.setProperty("--rim", s[4]);
     draw = k === "techno" ? grid : s[5] ? function (x, w, h) { stars(x, w, h, s[5]); } : null;
     if (s[0] && k !== "kunst" && k !== "punk" && k !== "techno") metal(k);
@@ -93,7 +101,7 @@
   if (title) { $("title").textContent = title; document.title = title + " · züri.app"; }
   var length = $("title").textContent.length;
   if (length > 24) $("title").className = length > 60 ? "longer" : "long";
-  set("when", clip(q.get("w"), 80));
+  set("when", clip((q.get("ended") ? "Isch verbii · " : "") + (q.get("w") || ""), 80).replace(/ · $/, ""));
   var comma = where.indexOf(", ");
   set("place", comma > 0 ? where.slice(0, comma) : where); set("area", comma > 0 ? where.slice(comma + 2) : "");
   $("where").hidden = !where;
@@ -104,7 +112,7 @@
   // The event's own page (tickets, programme), for readers without the app. https only.
   try {
     var u = new URL(q.get("s") || "");
-    if ($("source") && u.protocol === "https:") { $("source").href = u.href; $("source").hidden = false; }
+    if ($("source") && u.protocol === "https:" && !q.get("ended")) { $("source").href = u.href; $("source").hidden = false; }
   } catch (e) { /* no source link */ }
 
   // The spot: on the city from above, and on the maps the reader already has.
@@ -225,4 +233,24 @@
   paint();
   addEventListener("resize", paint);
   if (document.fonts) document.fonts.ready.then(paint);
+}
+
+// Where the card comes from: the short link's lookup, or an older link's query.
+(function () {
+  var short = location.pathname.match(/^\/(e|p)\/([0-9a-f]{8})\/?$/i);
+  if (!short) { show(new URLSearchParams(location.search)); return; }
+  var home = function () { location.replace("https://xn--zri-hoa.app/"); };
+  // No stand-in title while the card loads: the page appears once it says what it is.
+  var root = document.documentElement.style;
+  root.visibility = "hidden";
+  fetch("https://qgqagaiagoitzuyhgcop.supabase.co/functions/v1/share?" + short[1].toLowerCase() + "=" + short[2].toLowerCase())
+    .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .then(function (card) {
+      var q = new URLSearchParams();
+      ["id", "t", "w", "o", "ll", "k", "c", "s"].forEach(function (key) { if (typeof card[key] === "string") q.set(key, card[key]); });
+      if (card.ended === true) q.set("ended", "1");
+      show(q);
+      root.visibility = "";
+    })
+    .catch(home);
 })();
