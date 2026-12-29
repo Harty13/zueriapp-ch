@@ -6,6 +6,7 @@
 // Nothing is stored, no trackers.
 //   id  the thing's UUID                 t  title        o  address or venue
 //   w   when (events)                    s  source page  ll latitude,longitude
+//   partner  the source page pays us a commission: said under its button
 //   k   look: a place's category (cafe_resto) or an event's scene look (techno, samt)
 //   g   sticker: a file of /stickers/ (kafitasse)       c  what it is: an event's category (partys)
 // k, g and c are read against the lists below, never printed. Links without them get a guess from the name.
@@ -112,7 +113,7 @@ function show(q) {
   // The event's own page (tickets, programme), for readers without the app. https only.
   try {
     var u = new URL(q.get("s") || "");
-    if ($("source") && u.protocol === "https:" && !q.get("ended")) { $("source").href = u.href; $("source").hidden = false; }
+    if ($("source") && u.protocol === "https:" && !q.get("ended")) { $("source").href = u.href; $("source").hidden = false; $("partner").hidden = !q.get("partner"); }
   } catch (e) { /* no source link */ }
 
   // The spot: on the city from above, and on the maps the reader already has.
@@ -249,6 +250,7 @@ function show(q) {
       var q = new URLSearchParams();
       ["id", "t", "w", "o", "ll", "k", "c", "s"].forEach(function (key) { if (typeof card[key] === "string") q.set(key, card[key]); });
       if (card.ended === true) q.set("ended", "1");
+      if (card.partner === true) q.set("partner", "1");
       show(q);
       root.visibility = "";
     })
